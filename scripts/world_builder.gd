@@ -345,18 +345,18 @@ func _build_character_node(char_id: String, pos: Vector3, label_text: String, sh
 			inst.position = Vector3(0, 0.96, 0)
 			inst.rotation.y = PI
 			root.add_child(inst)
-			_add_cyl(root, 0.23, 0.28, 1.0, Vector3(0, 0.52, 0), _mat(bottom_col, 0.78), 14)
+			_add_cyl(root, 0.21, 0.25, 0.72, Vector3(0, 0.36, 0), _mat(bottom_col, 0.78), 14)
 			_add_box(root, Vector3(0.11, 0.08, 0.22), Vector3(-0.09, 0.04, 0.05), _mat(Color("#111418"), 0.6))
 			_add_box(root, Vector3(0.11, 0.08, 0.22), Vector3(0.09, 0.04, 0.05), _mat(Color("#111418"), 0.6))
-			# Properly proportioned lower arms below shoulders (clear of head/ears!) + signature props
-			_add_cyl(root, 0.048, 0.04, 0.44, Vector3(-0.34, 0.82, 0.02), _mat(shirt_col, 0.7))
-			_add_cyl(root, 0.048, 0.04, 0.44, Vector3(0.34, 0.82, 0.05), _mat(shirt_col, 0.7))
+			# Properly proportioned lower arms below shoulders (clear of head/ears/chest!) + signature props
+			_add_cyl(root, 0.042, 0.036, 0.36, Vector3(-0.33, 0.64, 0.0), _mat(shirt_col, 0.7))
+			_add_cyl(root, 0.042, 0.036, 0.36, Vector3(0.33, 0.64, 0.04), _mat(shirt_col, 0.7))
 			if char_id == "ali":
-				_add_cyl(root, 0.05, 0.038, 0.1, Vector3(0.36, 0.72, 0.2), _mat(Color("#fef3c7"), 0.3, 0.0, Color("#fde68a"), 0.2))
+				_add_cyl(root, 0.048, 0.036, 0.1, Vector3(0.35, 0.56, 0.18), _mat(Color("#fef3c7"), 0.3, 0.0, Color("#fde68a"), 0.2))
 			elif char_id == "neela":
-				_add_cyl(root, 0.05, 0.05, 0.025, Vector3(0.36, 0.78, 0.22), _mat(Color("#f59e0b"), 0.2, 0.8, Color("#f59e0b"), 1.0))
+				_add_cyl(root, 0.048, 0.048, 0.025, Vector3(0.35, 0.62, 0.2), _mat(Color("#f59e0b"), 0.2, 0.8, Color("#f59e0b"), 1.0))
 			elif char_id == "jabbar":
-				var rod := _add_cyl(root, 0.02, 0.02, 0.82, Vector3(0.36, 0.76, 0.3), _mat(Color("#cbd5e1"), 0.25, 0.88))
+				var rod := _add_cyl(root, 0.02, 0.02, 0.82, Vector3(0.35, 0.62, 0.28), _mat(Color("#cbd5e1"), 0.25, 0.88))
 				rod.rotation.x = PI / 2.6
 			loaded_glb = true
 
