@@ -1,0 +1,78 @@
+name: Export Lane 400 Godot 4.8 (Windows EXE & Android APK)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  export-godot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download official Godot 4.8 Linux & Export Templates
+        run: |
+          mkdir -p /tmp/godot ~/.local/share/godot/export_templates/4.8.stable
+          curl -sSL -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+          chmod +x /usr/local/bin/godot
+          curl -sSL -o /tmp/templates.tpz https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz
+          unzip -q /tmp/templates.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates/* ~/.local/share/godot/export_templates/4.8.stable/
+          rm -rf /tmp/godot.zip /tmp/templates.tpz /tmp/tpl /tmp/godot
+          godot --version
+
+      - name: Import Godot project assets
+        run: godot --headless --path . --import --quit
+
+      - name: Export Windows Desktop EXE
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-release "Windows Desktop" build/Lane400_OldDhaka_Godot.exe
+          ls -lh build/Lane400_OldDhaka_Godot.exe
+
+      - name: Configure debug keystore & Android SDK for Godot
+        run: |
+          mkdir -p ~/.config/godot ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          cat <<EOF > ~/.config/godot/editor_settings-4.8.tres
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/debug_keystore = "${HOME}/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+      - name: Export Android APK (Debug)
+        run: |
+          godot --headless --path . --export-debug "Android" build/Lane400_OldDhaka_Godot.apk
+          ls -lh build/Lane400_OldDhaka_Godot.apk
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lane400_Godot_Windows_EXE
+          path: build/Lane400_OldDhaka_Godot.exe
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lane400_Godot_Android_APK
+          path: build/Lane400_OldDhaka_Godot.apk
