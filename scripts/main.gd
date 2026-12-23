@@ -44,7 +44,13 @@ func _ready() -> void:
 	ui.action_pressed.connect(_handle_ui_action)
 	ui.teaser_requested.connect(_start_teaser)
 	ui.teaser_stopped.connect(_stop_teaser)
-	ui.epilogue_requested.connect(func(): AudioManager.play_voice("epilogue_401"))
+	ui.epilogue_requested.connect(func():
+		world.switch_to_alley_401()
+		player.set_pose(Vector3(0.0, 2.2, 22.0), 0.0, 0.06)
+		AudioManager.play_voice("epilogue_401")
+	)
+	ui.qte_failed.connect(func(): _trigger_loop_reset("সময় শেষ! জব্বারের লোকজন ঘিরে ফেলেছে...", 2))
+	ui.raid_failed.connect(func(): _trigger_loop_reset("ডার্করুমে দেরি হয়ে গেছে! জব্বার ঢুকে পড়েছে...", 4))
 	ui.play_again_requested.connect(func(): get_tree().reload_current_scene())
 	ui.reset_all_requested.connect(func():
 		GameState.wipe_save()
@@ -146,12 +152,20 @@ func _handle_ui_action(act: String) -> void:
 		"flashlight":
 			var on: bool = player.toggle_torch()
 			ui.show_toast("টর্চ চালু হয়েছে (F)।" if on else "টর্চ বন্ধ।")
+		"interact":
+			if not ui.any_modal_open(): player.trigger_nearest()
 		"snapshot":
 			AudioManager.play_sfx("shutter")
+			ui.show_viewfinder()
+			var clue_hit: Dictionary = player.detect_photo_clue()
 			var p: String = player.capture_snapshot()
 			if p != "":
 				GameState.photo_paths.append(p)
-				ui.show_toast("ছবি সেভ হয়েছে (%sটি)!" % GameData.to_bn(GameState.photo_paths.size()))
+				if not clue_hit.is_empty():
+					GameState.add_clue(str(clue_hit["id"]))
+					ui.show_toast("DSLR প্রমাণ শনাক্ত: " + str(clue_hit["label"]))
+				else:
+					ui.show_toast("ছবি সেভ হয়েছে (%sটি)!" % GameData.to_bn(GameState.photo_paths.size()))
 				if GameState.photo_paths.size() >= 5:
 					GameState.add_clue("dhaka_street_archive")
 		"mute":
@@ -294,8 +308,10 @@ func _trigger_loop_reset(reason: String, target_loop: int = -1) -> void:
 	ui.blackout_lbl.text = reason
 	ui.blackout_rect.visible = true
 	AudioManager.play_voice("sohel_l1_kill")
-	await get_tree().create_timer(2.2).timeout
+	await get_tree().create_timer(1.8).timeout
 	ui.blackout_rect.visible = false
+	AudioManager.play_sfx("rewind")
+	await ui.show_rewind_animation(GameState.minutes)
 	world.set_lights_off(false)
 	var wake := GameState.apply_loop_reset(target_loop)
 	player.teleport_to("tea")

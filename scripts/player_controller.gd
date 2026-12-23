@@ -99,6 +99,25 @@ func capture_snapshot() -> String:
 		return fname
 	return ""
 
+func detect_photo_clue() -> Dictionary:
+	# Smart angular ray-target detection matching Three.js DSLR clue targeting!
+	var fwd := -camera.global_transform.basis.z
+	var targets := [
+		{"id": "photo_graffiti", "label": "দেয়ালের “১০:৪৪” গ্রাফিতি", "pos": Vector3(12.2, 2.2, -11.0), "max_d": 18.0},
+		{"id": "photo_warehouse", "label": "কেমিক্যাল গোডাউনের সাইনবোর্ড", "pos": Vector3(-11.8, 3.2, -87.5), "max_d": 22.0},
+		{"id": "photo_sohel", "label": "হুডি পরা সন্দেহভাজন (সোহেল)", "pos": Vector3(-8.6, 1.4, -87.5), "max_d": 20.0},
+	]
+	for t in targets:
+		var to_t: Vector3 = t["pos"] - camera.global_position
+		if to_t.length() < float(t["max_d"]) and fwd.dot(to_t.normalized()) > 0.88:
+			return t
+	for v in world.vehicles:
+		if str(v["type"]) == "suv":
+			var to_s: Vector3 = v["node"].global_position + Vector3(0, 1.0, 0) - camera.global_position
+			if to_s.length() < 24.0 and fwd.dot(to_s.normalized()) > 0.88:
+				return {"id": "photo_suv", "label": "কালো SUV (ঢাকা মেট্রো-ঘ ১৮-৯৯০১)"}
+	return {}
+
 func _unhandled_input(event: InputEvent) -> void:
 	if ui_blocked:
 		dragging = false

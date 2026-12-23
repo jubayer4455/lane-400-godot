@@ -27,7 +27,15 @@ var jabbar_cone: MeshInstance3D
 var sohel_flame: OmniLight3D
 var police_red: MeshInstance3D
 var police_blue: MeshInstance3D
+var moon_disc: MeshInstance3D
+var arch_sign_label: Label3D
+var arch_sign_label_back: Label3D
 var font_bold: FontFile
+var brick_tex: ImageTexture
+var asphalt_tex: ImageTexture
+var puddle_rough_tex: ImageTexture
+var awning_tex: ImageTexture
+var tin_tex: ImageTexture
 
 var lights_off := false
 var sunrise_active := false
@@ -41,7 +49,9 @@ var lightning_flash := 0.0
 
 func _ready() -> void:
 	font_bold = load("res://assets/fonts/HindSiliguri-Bold.ttf")
+	_build_procedural_textures()
 	_build_environment()
+	_build_sky_details()
 	_build_avenue_and_sidewalks()
 	_build_arch_and_flag()
 	_build_buildings_and_shops()
@@ -49,10 +59,89 @@ func _ready() -> void:
 	_build_warehouse_and_control_room()
 	_build_chawkbazar_and_buriganga_ghat()
 	_build_streetlamps_and_trees()
+	_build_power_lines()
 	_build_characters()
 	_build_living_crowd()
 	_build_vehicles()
 	_build_rain()
+
+func _build_procedural_textures() -> void:
+	# 1. Weathered Old Dhaka Brick Texture (128x128)
+	var bimg := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	for y in 128:
+		var row := int(y / 16)
+		var is_mortar_y := (y % 16) < 2
+		for x in 128:
+			var offset := 16 if row % 2 == 1 else 0
+			var is_mortar_x := ((x + offset) % 32) < 2
+			if is_mortar_y or is_mortar_x:
+				bimg.set_pixel(x, y, Color("#2a2623"))
+			else:
+				var grain := float(((x * 17 + y * 31 + row * 13) % 19) - 9) * 0.008
+				bimg.set_pixel(x, y, Color(0.36 + grain, 0.22 + grain * 0.7, 0.19 + grain * 0.5, 1.0))
+	brick_tex = ImageTexture.create_from_image(bimg)
+
+	# 2. Wet Cracked Asphalt + Puddle Roughness Map (128x128)
+	var aimg := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	var rimg := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	for y in 128:
+		for x in 128:
+			var n := float((x * 29 + y * 47 + (x ^ y) * 11) % 31) / 31.0
+			var puddle := sin(x * 0.08) * cos(y * 0.06) > 0.42
+			if puddle:
+				aimg.set_pixel(x, y, Color(0.08, 0.10, 0.14, 1.0))
+				rimg.set_pixel(x, y, Color(0.08, 0.08, 0.08, 1.0))
+			else:
+				var v := 0.11 + n * 0.07
+				aimg.set_pixel(x, y, Color(v, v + 0.01, v + 0.03, 1.0))
+				rimg.set_pixel(x, y, Color(0.62 + n * 0.25, 0.62, 0.62, 1.0))
+	asphalt_tex = ImageTexture.create_from_image(aimg)
+	puddle_rough_tex = ImageTexture.create_from_image(rimg)
+
+	# 3. Striped Old Dhaka Shop Awning (64x64)
+	var awimg := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var stripe := int(x / 8) % 2 == 0
+			awimg.set_pixel(x, y, Color("#e2e8f0") if stripe else Color("#991b1b"))
+	awning_tex = ImageTexture.create_from_image(awimg)
+
+	# 4. Corrugated Tin Roof (64x64)
+	var timg := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var rib := sin(x * 0.78) * 0.08
+			timg.set_pixel(x, y, Color(0.32 + rib, 0.22 + rib * 0.7, 0.18 + rib * 0.5, 1.0))
+	tin_tex = ImageTexture.create_from_image(timg)
+
+func _build_sky_details() -> void:
+	# Glowing moon disc + subtle star field
+	moon_disc = MeshInstance3D.new()
+	var ms := SphereMesh.new(); ms.radius = 4.2; ms.height = 8.4
+	moon_disc.mesh = ms
+	moon_disc.material_override = _mat(Color("#fef3c7"), 0.1, 0.0, Color("#fde68a"), 2.4)
+	moon_disc.position = Vector3(28.0, 48.0, -142.0)
+	add_child(moon_disc)
+	var smat := _mat(Color("#e2e8f0"), 0.1, 0.0, Color("#e2e8f0"), 1.6)
+	for i in range(0, 32):
+		var sx := float((i * 73) % 140 - 70)
+		var sy := 24.0 + float((i * 29) % 34)
+		var sz := -135.0 + float((i * 19) % 40)
+		_add_box(self, Vector3(0.35, 0.35, 0.35), Vector3(sx, sy, sz), smat)
+
+func _build_power_lines() -> void:
+	var wire_mat := _mat(Color("#0f1218"), 0.8)
+	for wz in [6.0, -10.0, -26.0, -44.0, -62.0, -80.0, -96.0]:
+		for h_off in [0.0, 0.45]:
+			var w := _add_box(self, Vector3(22.0, 0.04, 0.04), Vector3(0.0, 6.85 + h_off, wz), wire_mat)
+			w.rotation.z = 0.03 if h_off == 0.0 else -0.025
+
+func switch_to_alley_401() -> void:
+	if arch_sign_label: arch_sign_label.text = "পুরান ঢাকার ৪০১ নম্বর গলি"
+	if arch_sign_label_back: arch_sign_label_back.text = "পুরান ঢাকার ৪০১ নম্বর গলি"
+	world_env.background_color = Color("#08171c")
+	world_env.fog_light_color = Color("#08171c")
+	lights_off = false
 
 func _mat(col: Color, rough: float = 0.72, metal: float = 0.0, emit: Color = Color.BLACK, emit_e: float = 0.0, alpha: float = 1.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -97,7 +186,7 @@ func _add_wheel(parent: Node3D, pos: Vector3, radius: float = 0.34, width: float
 	var rim := _add_cyl(parent, radius * 0.56, radius * 0.56, width + 0.02, pos, _mat(Color("#cbd5e1"), 0.35, 0.8), 10)
 	rim.rotation.z = PI / 2.0
 
-func _add_bengali_sign(parent: Node3D, text: String, pos: Vector3, size: Vector3, bg: Color, fg: Color, rot_y: float = 0.0, px_size: float = 0.0085) -> void:
+func _add_bengali_sign(parent: Node3D, text: String, pos: Vector3, size: Vector3, bg: Color, fg: Color, rot_y: float = 0.0, px_size: float = 0.0085) -> Label3D:
 	_add_box(parent, size, pos, _mat(bg, 0.5, 0.05, bg, 0.22), rot_y)
 	var lbl := Label3D.new()
 	lbl.text = text
@@ -111,6 +200,7 @@ func _add_bengali_sign(parent: Node3D, text: String, pos: Vector3, size: Vector3
 	lbl.position = pos + offset
 	lbl.rotation.y = rot_y
 	parent.add_child(lbl)
+	return lbl
 
 func _build_environment() -> void:
 	world_env = Environment.new()
@@ -133,8 +223,13 @@ func _build_environment() -> void:
 	add_child(moon_light)
 
 func _build_avenue_and_sidewalks() -> void:
-	var asphalt := _mat(Color("#1f242d"), 0.34, 0.14)
-	var sidewalk := _mat(Color("#54433a"), 0.86)
+	var asphalt := _mat(Color.WHITE, 1.0, 0.14)
+	asphalt.albedo_texture = asphalt_tex
+	asphalt.roughness_texture = puddle_rough_tex
+	asphalt.uv1_scale = Vector3(4.0, 26.0, 1.0)
+	var sidewalk := _mat(Color("#a88b7d"), 0.86)
+	sidewalk.albedo_texture = brick_tex
+	sidewalk.uv1_scale = Vector3(2.0, 24.0, 1.0)
 	var curb_y := _mat(Color("#eab308"), 0.6)
 	var curb_b := _mat(Color("#111317"), 0.6)
 	var lane_w := _mat(Color("#e2e8f0"), 0.5, 0.0, Color("#e2e8f0"), 0.18)
@@ -157,8 +252,8 @@ func _build_arch_and_flag() -> void:
 	var pillar := _mat(Color("#9a3412"), 0.72)
 	_add_box(self, Vector3(0.8, 7.6, 0.8), Vector3(-10.2, 3.8, 13.0), pillar)
 	_add_box(self, Vector3(0.8, 7.6, 0.8), Vector3(10.2, 3.8, 13.0), pillar)
-	_add_bengali_sign(self, "পুরান ঢাকার ৪০০ নম্বর গলি", Vector3(0.0, 7.3, 13.0), Vector3(12.2, 1.35, 0.35), Color("#1e1b2e"), Color("#fde047"), PI, 0.015)
-	_add_bengali_sign(self, "পুরান ঢাকার ৪০০ নম্বর গলি", Vector3(0.0, 7.3, 12.6), Vector3(12.2, 1.35, 0.35), Color("#1e1b2e"), Color("#fde047"), 0.0, 0.015)
+	arch_sign_label_back = _add_bengali_sign(self, "পুরান ঢাকার ৪০০ নম্বর গলি", Vector3(0.0, 7.3, 13.0), Vector3(12.2, 1.35, 0.35), Color("#1e1b2e"), Color("#fde047"), PI, 0.015)
+	arch_sign_label = _add_bengali_sign(self, "পুরান ঢাকার ৪০০ নম্বর গলি", Vector3(0.0, 7.3, 12.6), Vector3(12.2, 1.35, 0.35), Color("#1e1b2e"), Color("#fde047"), 0.0, 0.015)
 
 	_add_cyl(self, 0.05, 0.06, 6.2, Vector3(0.0, 3.2, -16.0), _mat(Color("#cbd5e1"), 0.4, 0.8))
 	flag_mesh = _add_box(self, Vector3(2.2, 1.32, 0.04), Vector3(1.12, 5.55, -16.0), _mat(Color("#006a4e"), 0.7))
@@ -175,7 +270,9 @@ func _build_buildings_and_shops() -> void:
 		for side in [-1, 1]:
 			var h := 10.5 + float((idx * 3 + (1 if side > 0 else 0)) % 4) * 2.4
 			var bx := float(side) * 15.8
-			var wmat := _mat(wall_colors[(idx + (1 if side > 0 else 0)) % wall_colors.size()], 0.86)
+			var wmat := _mat(wall_colors[(idx + (1 if side > 0 else 0)) % wall_colors.size()].lightened(0.28), 0.88)
+			wmat.albedo_texture = brick_tex
+			wmat.uv1_scale = Vector3(2.5, 2.5, 1.0)
 			_add_box(self, Vector3(6.2, h, 12.6), Vector3(bx, h * 0.5, bz), wmat)
 			for wy in range(1, int(h / 2.8)):
 				for wz in [-3.5, 0.0, 3.5]:
@@ -201,7 +298,9 @@ func _build_buildings_and_shops() -> void:
 		var sx := 12.1
 		var sz: float = sh["z"]
 		_add_bengali_sign(self, sh["title"], Vector3(sx, 3.3, sz), Vector3(4.8, 0.9, 0.25), sh["bg"], sh["fg"], -PI / 2.0)
-		_add_box(self, Vector3(2.4, 0.14, 5.0), Vector3(10.8, 2.75, sz), _mat(sh["bg"].lightened(0.15), 0.72))
+		var awm := _mat(sh["bg"].lightened(0.45), 0.72)
+		awm.albedo_texture = awning_tex
+		_add_box(self, Vector3(2.4, 0.14, 5.0), Vector3(10.8, 2.75, sz), awm)
 		_add_box(self, Vector3(0.95, 1.0, 3.6), Vector3(10.4, 0.74, sz), _mat(Color("#78350f"), 0.7))
 		_add_box(self, Vector3(0.6, 0.45, 0.6), Vector3(10.4, 1.46, sz - 0.8), _mat(sh["fg"], 0.4, 0.1, sh["fg"], 0.2))
 		_add_box(self, Vector3(0.6, 0.35, 0.6), Vector3(10.4, 1.4, sz + 0.8), _mat(Color("#e2e8f0"), 0.45))
@@ -223,7 +322,32 @@ func _build_buildings_and_shops() -> void:
 
 func _build_tea_stall_and_house() -> void:
 	_add_bengali_sign(self, "আলী ভাইয়ের চা স্টল", Vector3(-11.4, 3.35, 3.0), Vector3(5.2, 0.95, 0.25), Color("#451a03"), Color("#fde047"), PI / 2.0)
-	_add_box(self, Vector3(3.2, 0.16, 5.4), Vector3(-10.0, 2.85, 3.0), _mat(Color("#b91c1c"), 0.78))
+	var tin_mat := _mat(Color("#e8c7b8"), 0.72)
+	tin_mat.albedo_texture = tin_tex
+	_add_box(self, Vector3(3.2, 0.16, 5.4), Vector3(-10.0, 2.85, 3.0), tin_mat)
+	# Soft wispy radial tea kettle steam puffs (billboarded QuadMesh, zero hard bubble edges!)
+	var pimg := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for py in 32:
+		for px in 32:
+			var dist := Vector2(px - 15.5, py - 15.5).length() / 15.5
+			var a := maxf(0.0, 1.0 - dist * dist) * 0.22
+			pimg.set_pixel(px, py, Color(0.95, 0.97, 1.0, a))
+	var ptex := ImageTexture.create_from_image(pimg)
+	var steam_mat := StandardMaterial3D.new()
+	steam_mat.albedo_texture = ptex
+	steam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	steam_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	steam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var steam := CPUParticles3D.new()
+	steam.amount = 14; steam.lifetime = 1.6
+	steam.position = Vector3(-9.4, 1.62, 3.0)
+	steam.direction = Vector3(0.0, 1.0, 0.0); steam.spread = 22.0
+	steam.initial_velocity_min = 0.45; steam.initial_velocity_max = 0.85
+	steam.gravity = Vector3.ZERO
+	var qm := QuadMesh.new(); qm.size = Vector2(0.42, 0.42)
+	steam.mesh = qm
+	steam.material_override = steam_mat
+	add_child(steam)
 	_add_box(self, Vector3(1.0, 1.0, 3.8), Vector3(-9.6, 0.74, 3.0), _mat(Color("#5c3a21"), 0.7))
 	_add_cyl(self, 0.18, 0.22, 0.34, Vector3(-9.4, 1.42, 3.0), _mat(Color("#cbd5e1"), 0.28, 0.85))
 	# Red/blue plastic stools outside tea stall
