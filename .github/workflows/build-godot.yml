@@ -76,3 +76,15 @@ jobs:
         with:
           name: Lane400_Godot_Android_APK
           path: build/Lane400_OldDhaka_Godot.apk
+
+      - name: Publish GitHub Release (EXE & APK)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v5.0.0 >/dev/null 2>&1; then
+            gh release upload v5.0.0 build/Lane400_OldDhaka_Godot.exe build/Lane400_OldDhaka_Godot.apk --clobber
+          else
+            gh release create v5.0.0 build/Lane400_OldDhaka_Godot.exe build/Lane400_OldDhaka_Godot.apk \
+              --title "Lane 400: Old Dhaka (Godot 4.8) v5.0.0" \
+              --notes "Official Godot 4.8 OpenGL 3 Compatibility release: HarfBuzz Bengali shaping, 49 Natural v4 Bengali voices, 6 detailed Dhaka 3D vehicles, upgraded Buriganga Ghat (jetty, waves, lantern pole, boat), GLB characters, stealth patrol cone, 10 zones, 24 clues, 7/7 deductions, 3 puzzles, QTE, 45s teaser, True Ending sunrise & 6 endings with locked-requirement hints."
+          fi
